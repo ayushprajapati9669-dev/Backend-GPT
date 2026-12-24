@@ -16,6 +16,15 @@ const connectDB = async () => {
       }
 }
 app.use("/api", chatRouters);
+
+app.get("/health", (req, res) => {
+      try {
+            return res.status(200).json({ status: "ok" });
+      } catch (err) {
+            return res.status(500).json({ status: "error", message: err.message });
+      }
+});
+
 app.listen(PORT, async () => {
       console.log(` server is listening on port ${PORT}`);
       await connectDB();
