@@ -1,8 +1,14 @@
 import express from 'express';
 const router = express.Router();
 import Thread from '../model/thread.js';
-import thread from '../model/thread.js';
-import getOpenAiResponse from '../utils/openai.js';
+import getOpenAiResponse, { AIProviderError } from '../utils/openai.js';
+
+const logRouteError = (operation, error) => {
+      console.error(`${operation} failed`, {
+            name: error.name,
+            code: error.code || null,
+      });
+};
 
 router.post("/test", async (req, res) => {
       const thread = new Thread({
@@ -26,8 +32,8 @@ router.get("/thread", async (req, res) => {
             // desending order of threads on the basis of updatedAt
             return res.json(threads);
       } catch (err) {
-            console.log(err);
-            res.status(500).json({ error: "failed to fetch threads" });
+            logRouteError('fetch threads', err);
+            return res.status(500).json({ error: "failed to fetch threads" });
       }
 })
 
@@ -41,8 +47,8 @@ router.get("/thread/:threadId", async (req, res) => {
             }
             return res.json(thread.messages);
       } catch (err) {
-            console.log(err);
-            res.status(404).json({ error: "chat not found" });
+            logRouteError('fetch thread', err);
+            return res.status(500).json({ error: "failed to fetch thread" });
       }
 })
 
@@ -56,15 +62,16 @@ router.delete("/thread/:threadId", async (req, res) => {
             }
             return res.status(200).json({ success: "thread deleted successfully" });
       } catch (err) {
-            res.status(500).json({ error: "failed to delete thread" });
+            logRouteError('delete thread', err);
+            return res.status(500).json({ error: "failed to delete thread" });
       }
 
 })
 
 // creating a chat
 router.post("/chat", async (req, res) => {
-      const { threadId, message } = req.body;
-      if (!threadId || !message) {
+      const { threadId, message } = req.body || {};
+      if (typeof threadId !== 'string' || !threadId || typeof message !== 'string' || !message.trim()) {
             return res.status(400).json({ error: "required field is missing" });
       }
       try {
@@ -78,11 +85,9 @@ router.post("/chat", async (req, res) => {
             } else {
                   thread.messages.push({ role: "user", content: message });
             }
-            let assistantReply = await getOpenAiResponse(message);
+            let assistantReply = await getOpenAiResponse(message.trim());
             if (!assistantReply) {
-                  return res.status(429).json({
-                        error: "Gemini API quota exceeded. Please try again later."
-                  });
+                  return res.status(502).json({ error: "AI response is temporarily unavailable" });
             }
             thread.messages.push({ role: "assistant", content: assistantReply });
             thread.updatedAt = new Date();
@@ -99,8 +104,11 @@ router.post("/chat", async (req, res) => {
 
             );
       } catch (err) {
-            console.log("error in chat route=", err);
-            res.status(500).json({ error: "something went wrong" });
+            logRouteError('create chat reply', err);
+            if (err instanceof AIProviderError) {
+                  return res.status(502).json({ error: err.message });
+            }
+            return res.status(500).json({ error: "something went wrong" });
       }
 })
 export default router;

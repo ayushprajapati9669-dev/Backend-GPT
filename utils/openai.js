@@ -1,8 +1,16 @@
-import 'dotenv/config';
+export class AIProviderError extends Error {
+      constructor() {
+            super('AI response is temporarily unavailable');
+            this.name = 'AIProviderError';
+      }
+}
+
 const getOpenAiResponse = async (message) => {
-      if (!message) {
-            console.log("message is required to call open ai");
-            return;
+      if (typeof message !== 'string' || !message.trim()) {
+            throw new Error('message is required to call AI');
+      }
+      if (!process.env.GEMINI_API_KEY) {
+            throw new AIProviderError();
       }
       const options = {
             method: "POST",
@@ -16,19 +24,25 @@ const getOpenAiResponse = async (message) => {
             })
       };
 
+      let response;
       try {
-            let response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", options);
-            let data = await response.json();
-            console.log(data);
-
-            if (!response.ok) {
-                  throw new Error(data.error?.message || "Gemini API error");
-            }
-            return data.steps[1].content[0].text;
-
-      } catch (err) {
-            console.log("error in getOpenAiResponse() in utils=",err);
+            response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", options);
+      } catch {
+            throw new AIProviderError();
       }
-
+      if (!response.ok) {
+            throw new AIProviderError();
+      }
+      let data;
+      try {
+            data = await response.json();
+      } catch {
+            throw new AIProviderError();
+      }
+      const reply = data.steps?.[1]?.content?.[0]?.text;
+      if (typeof reply !== 'string' || !reply.trim()) {
+            throw new AIProviderError();
+      }
+      return reply;
 }
 export default getOpenAiResponse;
