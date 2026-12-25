@@ -19,7 +19,7 @@ app.use("/api", chatRouters);
 
 app.get("/health", (req, res) => {
       try {
-            return res.status(200).json({ status: "ok server is running and healthy and final updated" });
+            return res.status(200).json({ status: "server is healthy" });
       } catch (err) {
             return res.status(500).json({ status: "error", message: err.message });
       }
